@@ -7,7 +7,7 @@ export async function poll(state, telegram, signal) {
       const updates = await telegram.request('getUpdates', { offset: state.data.offset, timeout: 30, allowed_updates: ['message'] });
       for (const update of updates) {
         if (update.update_id < state.data.offset) continue;
-        processUpdate(state, update);
+        await processUpdate(state, update, telegram);
         state.data.offset = update.update_id + 1;
         state.save();
       }

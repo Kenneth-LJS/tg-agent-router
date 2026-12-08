@@ -44,6 +44,22 @@ export function startServer({ state, telegram, host = '127.0.0.1', port = 8735, 
           } finally { waiters.delete(id); }
           break;
         }
+        case '/topic-request': {
+          const requestRoute = owned(args.route);
+          if (!requestRoute.mayCreateTopics) throw new Error('Topic requests are not enabled for this route');
+          if (typeof args.name !== 'string' || !args.name.trim() || args.name.length > 128) throw new Error('Invalid topic name');
+          const defaultRoute = state.data.defaultRoute;
+          if (!defaultRoute) throw new Error('Default route not configured');
+          const [chat, topic] = defaultRoute.split(':').map(Number);
+          const sourceChat = Number(args.route.split(':')[0]);
+          const sent = await telegram.send('sendMessage', { chat_id: chat, ...(topic ? { message_thread_id: topic } : {}), text: `Session ${id} wants a topic called ${args.name}. Approve? Reply yes to this message.` });
+          const code = newCode(state.data, 'approval', { client: id, chat: sourceChat, name: args.name, messageId: sent.message_id });
+          state.data.pending[code].code = code; state.save(); result = { requested: true }; break;
+        }
+        case '/allow-topics': {
+          if (!admin || !state.data.routes[args.route]) throw new Error('Admin and existing route required');
+          state.data.routes[args.route].mayCreateTopics = Boolean(args.allow); state.save(); result = {}; break;
+        }
         case '/send': {
           owned(args.route); touch();
           const [chat, topic] = args.route.split(':').map(Number);
