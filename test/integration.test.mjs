@@ -23,10 +23,17 @@ test('fake API: authenticated link, routed delivery, send and approved topic', a
     await processUpdate(state, msg(2, 5, 'hello'), telegram);
     const event = await call(base, '/wait'); assert.equal(event.message.text, 'hello');
     await call(base, '/ack', { id: event.id });
+    await assert.rejects(call(admin, '/send', { route: '-1:5', text: 'not yours' }));
     await call(base, '/send', { route: '-1:5', text: 'hello back' });
     await call(base, '/topic-request', { route: '-1:5', name: 'Work' });
     const approval = Object.values(state.data.pending).find(p => p.kind === 'approval');
     assert.ok(approval);
+    const stranger = msg(3, 5, 'yes', { reply_to_message: { message_id: approval.messageId } });
+    stranger.message.from.id = 99;
+    await processUpdate(state, stranger, telegram);
+    const forwarded = msg(3, 5, 'yes', { forward_origin: { type: 'user' }, reply_to_message: { message_id: approval.messageId } });
+    await processUpdate(state, forwarded, telegram);
+    assert.equal(fake.requests.filter(r => r.method === 'createForumTopic').length, 0);
     await processUpdate(state, msg(3, 5, 'yes', { reply_to_message: { message_id: approval.messageId } }), telegram);
     assert.equal(state.data.routes['-1:1001'].owner, 'worker');
     assert.equal(fake.requests.filter(r => r.method === 'createForumTopic').length, 1);
