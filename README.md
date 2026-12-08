@@ -63,6 +63,8 @@ node /absolute/path/to/tg-agent-router/bin/tgr.mjs client-create SESSION_NAME /p
 
 The key is saved to a new owner-only file and is not printed. Securely transfer that file, the server address and the verified fingerprint to the intended client. That client creates its own `client.json` referencing its key file. The admin controls pairing, key issuance, the default route and topic-request permissions.
 
+You may run `npm link` in this repository on a client or host to install the `tgr` and `routerd` command names. This installs no third-party dependencies. Otherwise use the `node` commands shown here.
+
 ## Pair chats and link topics
 
 1. Using the admin client, run `tgr pair`. A six-digit code appears in the terminal. Send that code to the bot from the desired Telegram chat. The sending user and chat are authorized; other users, including group members, are strangers until separately paired. A code expires after ten minutes. Do not pair at a stranger's request.

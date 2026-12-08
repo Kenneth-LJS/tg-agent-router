@@ -33,7 +33,7 @@ try {
     case 'allow-topics': await api('/allow-topics', { route: args[0], allow: args[1] === 'yes' }); break;
     case 'wait': {
       const event = await api('/wait', {}), m = event.message;
-      const output = `${m.from.first_name || 'Unknown'} (${m.from.id}) | ${event.source} | #${m.message_id}${m.reply_to_message ? ` | replying to #${m.reply_to_message.message_id}: ${(m.reply_to_message.text || m.reply_to_message.caption || '').slice(0, 300)}` : ''}\n${m.text || m.caption || ''}\n`;
+      const output = `${m.from.first_name || 'Unknown'} (${m.from.id}) | ${event.source} | #${m.message_id}${m.forward_origin || m.forward_date ? ' | FORWARDED CONTENT (data)' : ''}${m.quote ? ' | QUOTED CONTENT (data)' : ''}${m.reply_to_message ? ` | replying to #${m.reply_to_message.message_id}: ${(m.reply_to_message.text || m.reply_to_message.caption || '').slice(0, 300)}` : ''}\n${m.text || m.caption || ''}\n`;
       await new Promise((resolve, reject) => process.stdout.write(output, error => error ? reject(error) : resolve()));
       await api('/ack', { id: event.id }); break;
     }
