@@ -11,7 +11,8 @@ export async function poll(state, telegram, signal) {
         state.data.offset = update.update_id + 1;
         state.save();
       }
-    } catch {
+    } catch (error) {
+      state.log('service', { time: new Date().toISOString(), error: error.message });
       if (!signal.aborted) await sleep(2000);
     }
   }

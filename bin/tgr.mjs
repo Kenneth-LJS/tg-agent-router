@@ -39,7 +39,7 @@ try {
     case 'send': await api('/send', { route: await route(), text: args.join(' '), reply: reply ? Number(reply) : undefined }); break;
     case 'topic-request': await api('/topic-request', { route: await route(), name: args.join(' ') }); break;
     case 'photos': {
-      const files = args.map(p => ({ filename: basename(p), type: 'image/jpeg', data: readFileSync(p).toString('base64') }));
+      const files = args.map(p => ({ filename: basename(p), type: /\.png$/i.test(p) ? 'image/png' : 'image/jpeg', data: readFileSync(p).toString('base64') }));
       await api('/media', { route: await route(), kind: 'photos', files, caption }); break;
     }
     case 'video': {

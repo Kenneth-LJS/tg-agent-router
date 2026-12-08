@@ -80,11 +80,16 @@ export function startServer({ state, telegram, host = '127.0.0.1', port = 8735, 
         case '/send': {
           owned(args.route); touch();
           const [chat, topic] = args.route.split(':').map(Number);
-          const params = { chat_id: chat, ...telegramText(String(args.text || '')) };
-          if (topic) params.message_thread_id = topic;
-          if (args.reply) params.reply_parameters = { message_id: args.reply };
-          result = await telegram.send('sendMessage', params);
-          state.log('route-' + args.route.replace(':', '_'), { sent: result.message_id, owner: id });
+          const characters = Array.from(String(args.text || ''));
+          if (!characters.length) throw new Error('Message is empty');
+          result = [];
+          while (characters.length) {
+            const params = { chat_id: chat, ...telegramText(characters.splice(0, 3500).join('')) };
+            if (topic) params.message_thread_id = topic;
+            if (args.reply && !result.length) params.reply_parameters = { message_id: args.reply };
+            const sent = await telegram.send('sendMessage', params); result.push(sent);
+            state.log('route-' + args.route.replace(':', '_'), { sent: sent.message_id, owner: id });
+          }
           break;
         }
         default: return respond(404, { error: 'Unknown endpoint' });
