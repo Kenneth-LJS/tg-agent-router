@@ -21,7 +21,7 @@ On macOS, from the repository directory:
 sh install/install-mac.sh
 ```
 
-This initializes state, creates a self-signed certificate and writes the launch agent plist. It does not load the agent. Once cutover is approved and the old poller is stopped, start it with `launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.tg-agent-router.routerd.plist"`.
+This initializes state, creates a self-signed certificate and writes the launch agent plist. It does not load the agent. To prepare an independent instance, set `TGR_HOME` to its separate state directory and `TGR_LABEL` to a unique launchd label; the plist defaults to `~/Library/LaunchAgents/$TGR_LABEL.plist`. Optionally set `TGR_PLIST` to a different absolute plist path. Give each running instance a different port and bot. Once cutover is approved and the old poller is stopped, start it with `launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.tg-agent-router.routerd.plist"`.
 
 On Windows, from PowerShell:
 
@@ -43,7 +43,7 @@ The service defaults to `127.0.0.1:8735` over HTTP and is accessible only on the
 {"host":"0.0.0.0","port":8735,"tls":{"key":"/absolute/path/to/.tg-agent-router/server.key","cert":"/absolute/path/to/.tg-agent-router/server.crt"}}
 ```
 
-For Windows use `tls` properties `pfx` and `passphraseFile`, pointing to the generated `server.pfx` and `pfx-password.txt`. Restrict network access with a firewall. Plain HTTP with a LAN bind is rejected. Restart the router to apply configuration. Client keys are bearer credentials; transfer them through a secure channel, never Telegram or a public link.
+For Windows use `tls` properties `pfx` and `passphraseFile`, pointing to the generated `server.pfx` and `pfx-password.txt`. Restrict network access with a firewall. Plain HTTP with a LAN bind is rejected. Restart the router to apply configuration. For isolated offline testing only, `telegramApiBase` may be set in the service config to a fake API URL; it receives the bot token, so use only a trusted endpoint and a fake token. Client keys are bearer credentials; transfer them through a secure channel, never Telegram or a public link.
 
 Get the host certificate's SHA-256 fingerprint from a trusted terminal on the host. On Mac use `openssl x509 -in "$HOME/.tg-agent-router/server.crt" -noout -fingerprint -sha256`. On Windows use `certutil -hashfile "$env:USERPROFILE\.tg-agent-router\server.cer" SHA256`. Independently communicate the fingerprint securely to each client. Remove spaces and colons. Verify it before saving: the client pins this fingerprint rather than trusting arbitrary certificates.
 

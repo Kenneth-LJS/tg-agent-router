@@ -26,7 +26,7 @@ if (cmd === 'init') {
   const token = readFileSync(tokenPath, 'utf8').trim();
   const configPath = join(dir, 'config.json');
   const config = existsSync(configPath) ? JSON.parse(readFileSync(configPath, 'utf8')) : {};
-  const telegram = new Telegram({ token });
+  const telegram = new Telegram({ token, apiBase: config.telegramApiBase });
   startServer({ state, telegram, ...config });
   poll(state, telegram, new AbortController().signal);
 } else console.error('Usage: node routerd.mjs init|start');
