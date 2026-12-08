@@ -16,7 +16,8 @@ export async function processUpdate(state, update, telegram) {
   const pending = d.pending[text];
   if (pending && pending.expires > Date.now()) {
     if (pending.kind === 'pair') {
-      d.chats[String(m.chat.id)] = { users: [m.from.id] };
+      const chat = d.chats[String(m.chat.id)] ||= { users: [] };
+      if (!chat.users.includes(m.from.id)) chat.users.push(m.from.id);
       delete d.pending[text];
       return;
     }

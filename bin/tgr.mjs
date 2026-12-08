@@ -33,7 +33,8 @@ try {
     case 'allow-topics': await api('/allow-topics', { route: args[0], allow: args[1] === 'yes' }); break;
     case 'wait': {
       const event = await api('/wait', {}), m = event.message;
-      console.log(`${m.from.first_name || 'Unknown'} (${m.from.id}) | ${event.source} | #${m.message_id}${m.reply_to_message ? ` | replying to #${m.reply_to_message.message_id}: ${(m.reply_to_message.text || m.reply_to_message.caption || '').slice(0, 300)}` : ''}\n${m.text || m.caption || ''}`);
+      const output = `${m.from.first_name || 'Unknown'} (${m.from.id}) | ${event.source} | #${m.message_id}${m.reply_to_message ? ` | replying to #${m.reply_to_message.message_id}: ${(m.reply_to_message.text || m.reply_to_message.caption || '').slice(0, 300)}` : ''}\n${m.text || m.caption || ''}\n`;
+      await new Promise((resolve, reject) => process.stdout.write(output, error => error ? reject(error) : resolve()));
       await api('/ack', { id: event.id }); break;
     }
     case 'send': await api('/send', { route: await route(), text: args.join(' '), reply: reply ? Number(reply) : undefined }); break;

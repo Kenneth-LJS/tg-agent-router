@@ -38,3 +38,21 @@ test('fake API: authenticated link, routed delivery, send and approved topic', a
     assert.ok(fake.requests.some(r => r.method === 'sendVideo'));
   } finally { server.close(); fake.server.close(); }
 });
+
+test('poll persists updates and fake Telegram 429 is retried', async () => {
+  const { poll } = await import('../src/poll.mjs');
+  const fake = await fakeTelegram();
+  const state = { data: { clients: {}, chats: { '-1': { users: [42] } }, routes: { '-1:0': { owner: 'a', heartbeat: Date.now() + 60000 } }, events: [], pending: {}, offset: 0, defaultRoute: '-1:0' }, saveCount: 0, save() { this.saveCount++; }, log() {} };
+  fake.updates.push({ update_id: 7, message: { message_id: 5, chat: { id: -1 }, from: { id: 42 }, text: 'message' } });
+  let clock = 0, waits = [];
+  const telegram = new Telegram({ token: 'fake', apiBase: fake.url, now: () => clock, sleep: async ms => { waits.push(ms); clock += ms; } });
+  const controller = new AbortController(), request = telegram.request.bind(telegram);
+  telegram.request = async (...args) => { const result = await request(...args); if (args[0] === 'getUpdates') controller.abort(); return result; };
+  try {
+    await poll(state, telegram, controller.signal);
+    assert.equal(state.data.offset, 8); assert.equal(state.data.events[0].owner, 'a'); assert.equal(state.saveCount, 1);
+    fake.limits.set('sendMessage', 1);
+    await telegram.send('sendMessage', { chat_id: -1, text: 'hello' });
+    assert.deepEqual(waits, [1000]);
+  } finally { fake.server.close(); }
+});
