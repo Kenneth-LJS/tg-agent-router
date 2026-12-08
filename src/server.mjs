@@ -29,6 +29,10 @@ export function startServer({ state, telegram, host = '127.0.0.1', port = 8735, 
         }
         case '/pair': if (!admin) throw new Error('Admin required'); result = { code: newCode(state.data, 'pair') }; state.save(); break;
         case '/link': result = { code: newCode(state.data, 'link', { client: id }) }; state.save(); break;
+        case '/invite': {
+          if (!admin || typeof args.client !== 'string' || !state.data.clients[args.client]) throw new Error('Admin and existing client required');
+          result = { code: newCode(state.data, 'link', { client: args.client, mayPair: true }) }; state.save(); break;
+        }
         case '/default': if (!admin || !state.data.routes[args.route]) throw new Error('Admin and existing route required'); state.data.defaultRoute = args.route; state.save(); result = {}; break;
         case '/status': touch(); result = { client: id, routes: routes().map(([key, r]) => ({ key, ...r })), defaultRoute: state.data.defaultRoute }; break;
         case '/ack': acknowledge(state, id, args.id); result = {}; break;

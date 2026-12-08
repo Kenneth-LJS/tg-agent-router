@@ -22,6 +22,7 @@ try {
   let result;
   switch (command) {
     case 'pair': result = await api('/pair', {}); console.log(`Pairing code: ${result.code}`); break;
+    case 'invite': if (!args[0]) throw new Error('invite SESSION'); result = await api('/invite', { client: args[0] }); console.log(`Invite code: ${result.code}`); break;
     case 'link': result = await api('/link', {}); console.log(`Link code: ${result.code}`); break;
     case 'status': console.log(JSON.stringify(await api('/status', {}), null, 2)); break;
     case 'client-create': {
@@ -53,6 +54,6 @@ try {
       const { width, height } = probe.streams[0];
       await api('/media', { route: await route(), kind: 'video', files: [{ filename: 'video.mp4', type: 'video/mp4', data: video.toString('base64') }], meta: { width, height, duration: Math.ceil(Number(probe.format.duration)) }, caption }); break;
     }
-    default: throw new Error('Commands: pair, link, status, client-create, default, allow-topics, wait, send, photos, video, topic-request');
+    default: throw new Error('Commands: pair, invite, link, status, client-create, default, allow-topics, wait, send, photos, video, topic-request');
   }
 } catch (error) { console.error(error.message); process.exitCode = 1; }

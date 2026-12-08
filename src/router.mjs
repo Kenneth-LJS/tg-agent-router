@@ -21,10 +21,12 @@ export async function processUpdate(state, update, telegram) {
       delete d.pending[text];
       return;
     }
-    if (pending.kind === 'link' && d.chats[String(m.chat.id)]?.users.includes(m.from.id)) {
+    const chat = d.chats[String(m.chat.id)];
+    if (pending.kind === 'link' && (chat?.users.includes(m.from.id) || (!chat && pending.mayPair === true))) {
       const key = routeKey(m.chat.id, m.message_thread_id);
       const current = d.routes[key];
       if (!current?.owner || current.owner === pending.client || current.heartbeat <= Date.now()) {
+        if (!chat) d.chats[String(m.chat.id)] = { users: [m.from.id] };
         d.routes[key] = { owner: pending.client, heartbeat: Date.now() + 120000, mayCreateTopics: false };
         delete d.pending[text];
         return;

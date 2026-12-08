@@ -63,3 +63,31 @@ test('poll persists updates and fake Telegram 429 is retried', async () => {
     assert.deepEqual(waits, [1000]);
   } finally { fake.server.close(); }
 });
+
+test('fake API: admin invite pairs and links, with authorization and expiry boundaries', async () => {
+  const fake = await fakeTelegram();
+  const telegram = new Telegram({ token: 'fake', apiBase: fake.url });
+  const state = { data: { clients: { admin: { keyHash: keyDigest('admin-key'), admin: true }, worker: { keyHash: keyDigest('worker-key') } }, chats: {}, routes: {}, pending: {}, events: [], defaultRoute: null }, save() {}, log() {} };
+  const server = startServer({ state, telegram, port: 0 }); await once(server, 'listening');
+  const base = { url: `http://127.0.0.1:${server.address().port}`, key: 'worker-key' }, admin = { ...base, key: 'admin-key' };
+  const post = (chat, user, code) => processUpdate(state, { update_id: 1, message: { message_id: 1, chat: { id: chat }, from: { id: user }, text: code } }, telegram);
+  try {
+    await assert.rejects(call(base, '/invite', { client: 'worker' }));
+    await assert.rejects(call(admin, '/invite', { client: 'missing' }));
+    const ordinary = (await call(base, '/link')).code;
+    await post(-1, 42, ordinary);
+    assert.equal(state.data.chats['-1'], undefined);
+    const expired = (await call(admin, '/invite', { client: 'worker' })).code;
+    state.data.pending[expired].expires = Date.now() - 1;
+    await post(-1, 42, expired);
+    assert.equal(state.data.chats['-1'], undefined);
+    const invite = (await call(admin, '/invite', { client: 'worker' })).code;
+    await post(-1, 42, invite);
+    assert.deepEqual(state.data.chats['-1'].users, [42]);
+    assert.equal(state.data.routes['-1:0'].owner, 'worker');
+    const another = (await call(admin, '/invite', { client: 'worker' })).code;
+    await post(-1, 99, another);
+    assert.deepEqual(state.data.chats['-1'].users, [42]);
+    assert.ok(state.data.pending[another]);
+  } finally { server.close(); fake.server.close(); }
+});

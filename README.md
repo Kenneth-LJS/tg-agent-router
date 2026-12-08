@@ -67,8 +67,8 @@ You may run `npm link` in this repository on a client or host to install the `tg
 
 ## Pair chats and link topics
 
-1. Using the admin client, run `tgr pair`. A six-digit code appears in the terminal. Send that code to the bot from the desired Telegram chat. The sending user and chat are authorized; other users, including group members, are strangers until separately paired. A code expires after ten minutes. Do not pair at a stranger's request.
-2. Using the intended session's client, run `tgr link`, then post its six-digit code in the existing chat or forum topic to claim that route. A live route cannot be taken from another owner. Pair the user and chat first.
+1. Using the admin client, run `tgr invite SESSION_NAME`. Post its six-digit code in the new chat or topic. This authorizes the sending user and chat and links that route to the named session in one step. Codes expire after ten minutes; share them privately and only with the intended user. Anyone who obtains a code can redeem it in an unpaired chat. Other group members remain strangers.
+2. For an already paired chat, the session can run `tgr link` and a paired user posts its code in the desired topic. Even an invite cannot be redeemed there by an unpaired user. To authorize another user without linking, the admin can run `tgr pair`. A live route cannot be taken from another owner.
 3. Run `tgr status` on that client to see its route, written as `CHAT_ID:TOPIC_ID`. Using the admin client, set the fallback with `tgr default CHAT_ID:TOPIC_ID`. Set it before inviting other routes; messages received while no default exists are retained for later delivery.
 4. To permit a session to request topic creation, the admin runs `tgr allow-topics CHAT_ID:TOPIC_ID yes`. The session runs `tgr topic-request "name"`. The router posts a request on the default route. An allowed user replies **yes** to that exact request; only then does the router call Telegram to create the topic and assign the new route to that session. The bot must be allowed to create topics.
 
@@ -84,7 +84,7 @@ For agent setup in any project, run `sh install/install-skill.sh /absolute/path/
 
 ## Glossary
 
-**Telegram mode** is continuing the conversation on Telegram until told otherwise. The **router** is the single bot-polling service. A **chat** is a private or group conversation; a forum **topic** is a thread within a group. A **route** is a chat/topic pair; topic 0 means a plain chat. The **default route** receives fallback messages. **Pairing** authorizes a chat and user; **linking** claims a route. A **waiter** waits for a message; a **heartbeat** keeps ownership active. A **topic request** asks the founder to approve creating a topic.
+**Telegram mode** is continuing the conversation on Telegram until told otherwise. The **router** is the single bot-polling service. A **chat** is a private or group conversation; a forum **topic** is a thread within a group. A **route** is a chat/topic pair; topic 0 means a plain chat. The **default route** receives fallback messages. **Pairing** authorizes a chat and user; **linking** claims a route. An admin-issued **invite** can do both in a previously unpaired chat. A **waiter** waits for a message; a **heartbeat** keeps ownership active. A **topic request** asks the founder to approve creating a topic.
 
 ## Troubleshooting and stopping
 
