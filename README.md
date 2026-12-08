@@ -2,7 +2,25 @@
 
 A standalone Node.js service shares one Telegram bot between multiple sessions and agents. `routerd` is the only process that polls Telegram; `tgr` clients authenticate to it and use their own linked routes. Topic 0 denotes a plain chat. The router can run on a Mac or Windows PC, but only one host may poll a particular bot at once.
 
-**Cutover warning:** this is a new implementation, not yet approved for production use. Do not start its poller against a bot while another bridge is polling the same bot. Verify it against the included fake API, get approval, then stop the old poller before starting this one.
+**One bot, one router.** Every session and agent that should use a bot connects to that bot's single router as its own client. Never start a second router or poller for a bot that already has one (Telegram allows only one poller per bot; a second gets HTTP 409). A different bot needs its own router instance; see "Install and prepare the host".
+
+**Cutting over from another bridge:** stop the old poller first, then start the router. Never run both against the same bot.
+
+## Common workflows
+
+**Add a new session (agent or Claude session) to the existing bot:**
+1. On the host, the admin creates its client: `tgr client-create SESSION_NAME /private/path/session.key`. On the same machine, put the key and a `client.json` (`{"url":"http://127.0.0.1:8735","keyFile":"/private/path/session.key"}`) in an owner-only folder, for example `~/.tgr-clients/SESSION_NAME/`. For another machine, see "Transport and client setup".
+2. Give the session only the path of its `client.json`. It runs every command with `TGR_CONFIG=/path/to/client.json`.
+3. Give it a place to talk:
+   - **a new chat or group** (add the bot first): the admin runs `tgr invite SESSION_NAME`; the founder posts that one code in the chat. Pairs and links in one step.
+   - **a topic in an already paired group:** the session runs `tgr link`; the founder posts that code in the topic.
+4. The session runs `tgr wait` in the background and replies with `tgr send`.
+
+**Add yourself (or another person) to a chat without linking a session:** the admin runs `tgr pair`; post the code in that chat.
+
+**A second bot:** a separate router instance with its own `TGR_HOME`, port (in that instance's `config.json`), `TGR_LABEL` and token. Never reuse another instance's state folder, port or label.
+
+**If the launchd service starts but its port doesn't answer:** check `routerd-error.log` in the state folder, give it a few seconds, then run `node src/routerd.mjs start` in a terminal to see the error directly (with the launchd agent booted out first, so only one poller runs).
 
 ## Requirements
 
