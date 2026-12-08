@@ -12,6 +12,7 @@ export async function processUpdate(state, update, telegram) {
   const m = update.message;
   if (!m?.chat || !m?.from) return;
   const d = state.data, text = (m.text || '').trim();
+  if (m.forward_origin || m.forward_date) { acceptUpdate(state, update); return; }
   const pending = d.pending[text];
   if (pending && pending.expires > Date.now()) {
     if (pending.kind === 'pair') {

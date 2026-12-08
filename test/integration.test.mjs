@@ -1,0 +1,40 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { Telegram } from '../src/telegram.mjs';
+import { startServer } from '../src/server.mjs';
+import { call } from '../src/client.mjs';
+import { keyDigest } from '../src/auth.mjs';
+import { processUpdate } from '../src/router.mjs';
+import { fakeTelegram } from './fake-telegram.mjs';
+
+test('fake API: authenticated link, routed delivery, send and approved topic', async () => {
+  const fake = await fakeTelegram(); let clock = 0;
+  const telegram = new Telegram({ token: 'fake', apiBase: fake.url, now: () => clock, sleep: async ms => { clock += ms; } });
+  const state = { data: { clients: { admin: { keyHash: keyDigest('admin-key'), admin: true }, worker: { keyHash: keyDigest('worker-key') } }, chats: { '-1': { users: [42] } }, routes: {}, pending: {}, events: [], offset: 0, defaultRoute: null }, save() {}, log() {} };
+  const server = startServer({ state, telegram, port: 0 }); await once(server, 'listening');
+  const base = { url: `http://127.0.0.1:${server.address().port}`, key: 'worker-key' }, admin = { ...base, key: 'admin-key' };
+  const msg = (id, topic, text, extra = {}) => ({ update_id: id, message: { message_id: id, chat: { id: -1 }, from: { id: 42, first_name: 'Test' }, message_thread_id: topic, text, ...extra } });
+  try {
+    await assert.rejects(call({ ...base, key: 'bad' }, '/status'));
+    const { code } = await call(base, '/link'); await processUpdate(state, msg(1, 5, code), telegram);
+    await call(admin, '/default', { route: '-1:5' });
+    await call(admin, '/allow-topics', { route: '-1:5', allow: true });
+    await processUpdate(state, msg(2, 5, 'hello'), telegram);
+    const event = await call(base, '/wait'); assert.equal(event.message.text, 'hello');
+    await call(base, '/ack', { id: event.id });
+    await call(base, '/send', { route: '-1:5', text: 'hello back' });
+    await call(base, '/topic-request', { route: '-1:5', name: 'Work' });
+    const approval = Object.values(state.data.pending).find(p => p.kind === 'approval');
+    assert.ok(approval);
+    await processUpdate(state, msg(3, 5, 'yes', { reply_to_message: { message_id: approval.messageId } }), telegram);
+    assert.equal(state.data.routes['-1:1001'].owner, 'worker');
+    assert.equal(fake.requests.filter(r => r.method === 'createForumTopic').length, 1);
+    fake.updates.push(msg(4, 5, 'new'));
+    assert.equal((await telegram.request('getUpdates', { offset: 4 }))[0].update_id, 4);
+    await telegram.send('sendMediaGroup', { chat_id: -1, media: [], _files: [] });
+    await telegram.send('sendVideo', { chat_id: -1, _files: [] });
+    assert.ok(fake.requests.some(r => r.method === 'sendMediaGroup'));
+    assert.ok(fake.requests.some(r => r.method === 'sendVideo'));
+  } finally { server.close(); fake.server.close(); }
+});

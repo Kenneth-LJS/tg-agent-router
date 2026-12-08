@@ -1,4 +1,5 @@
-param([string]$State = "$env:USERPROFILE\.tg-agent-router", [string]$TaskName = 'tg-agent-router')
+param([string]$TaskName = 'tg-agent-router')
+$State = "$env:USERPROFILE\.tg-agent-router"
 $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 New-Item -ItemType Directory -Force -Path $State | Out-Null
@@ -7,7 +8,7 @@ $node = (Get-Command node).Source
 if (!(Test-Path "$State\admin.key")) { $env:TGR_HOME = $State; & $node "$Root\src\routerd.mjs" init }
 if (!(Test-Path "$State\server.pfx")) {
   $certificate = New-SelfSignedCertificate -DnsName 'tg-agent-router' -CertStoreLocation 'Cert:\CurrentUser\My' -KeyExportPolicy Exportable
-  $bytes = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+  $bytes = New-Object byte[] 32; $rng = [Security.Cryptography.RandomNumberGenerator]::Create(); $rng.GetBytes($bytes); $rng.Dispose()
   $password = [Convert]::ToBase64String($bytes)
   [IO.File]::WriteAllText("$State\pfx-password.txt", $password)
   $secure = ConvertTo-SecureString -String $password -Force -AsPlainText

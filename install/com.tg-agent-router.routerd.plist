@@ -3,6 +3,7 @@
 <plist version="1.0"><dict>
 <key>Label</key><string>com.tg-agent-router.routerd</string>
 <key>ProgramArguments</key><array><string>__NODE__</string><string>__ROUTERD__</string><string>start</string></array>
+<key>EnvironmentVariables</key><dict><key>TGR_HOME</key><string>__STATE__</string></dict>
 <key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
 <key>StandardOutPath</key><string>__STATE__/routerd.log</string>
 <key>StandardErrorPath</key><string>__STATE__/routerd-error.log</string>
