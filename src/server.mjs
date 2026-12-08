@@ -1,0 +1,64 @@
+import http from 'node:http';
+import https from 'node:https';
+import { readFileSync } from 'node:fs';
+import { authenticate, issueKey, keyDigest, validateBind } from './auth.mjs';
+import { newCode } from './router.mjs';
+import { nextEvent, acknowledge } from './inbox.mjs';
+
+export function startServer({ state, telegram, host = '127.0.0.1', port = 8735, tls }) {
+  validateBind(host, Boolean(tls));
+  const waiters = new Set();
+  const handler = async (req, res) => {
+    const respond = (status, obj) => { if (!res.writableEnded) { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); } };
+    try {
+      if (req.method !== 'POST') return respond(405, { error: 'POST required' });
+      const id = authenticate(req.headers.authorization, state.data.clients);
+      if (!id) return respond(401, { error: 'Unauthorized' });
+      let body = ''; for await (const chunk of req) { body += chunk; if (body.length > 100_000_000) throw new Error('Request too large'); }
+      const args = JSON.parse(body || '{}'), client = state.data.clients[id];
+      const admin = client.admin === true;
+      const routes = () => Object.entries(state.data.routes).filter(([, r]) => r.owner === id);
+      const owned = key => { const r = state.data.routes[key]; if (!r || r.owner !== id || r.heartbeat <= Date.now()) throw new Error('Route not owned or expired'); return r; };
+      const touch = () => { for (const [, r] of routes()) r.heartbeat = Date.now() + 120000; state.save(); };
+      let result;
+      switch (req.url) {
+        case '/client': {
+          if (!admin || typeof args.id !== 'string' || !args.id || state.data.clients[args.id]) throw new Error('Admin and unused client id required');
+          const key = issueKey(); state.data.clients[args.id] = { keyHash: keyDigest(key) }; state.save(); result = { key }; break;
+        }
+        case '/pair': if (!admin) throw new Error('Admin required'); result = { code: newCode(state.data, 'pair') }; state.save(); break;
+        case '/link': result = { code: newCode(state.data, 'link', { client: id }) }; state.save(); break;
+        case '/default': if (!admin || !state.data.routes[args.route]) throw new Error('Admin and existing route required'); state.data.defaultRoute = args.route; state.save(); result = {}; break;
+        case '/status': touch(); result = { client: id, routes: routes().map(([key, r]) => ({ key, ...r })), defaultRoute: state.data.defaultRoute }; break;
+        case '/ack': acknowledge(state, id, args.id); result = {}; break;
+        case '/wait': {
+          if (waiters.has(id)) throw new Error('Waiter already active for this client');
+          waiters.add(id); touch();
+          try {
+            while (!res.destroyed) {
+              const event = nextEvent(state, id);
+              if (event) { result = event; break; }
+              await new Promise(resolve => setTimeout(resolve, 1000));
+              touch();
+            }
+          } finally { waiters.delete(id); }
+          break;
+        }
+        case '/send': {
+          owned(args.route); touch();
+          const [chat, topic] = args.route.split(':').map(Number);
+          const params = { chat_id: chat, text: String(args.text || '') };
+          if (topic) params.message_thread_id = topic;
+          if (args.reply) params.reply_parameters = { message_id: args.reply };
+          result = await telegram.send('sendMessage', params);
+          state.log('route-' + args.route.replace(':', '_'), { sent: result.message_id, owner: id });
+          break;
+        }
+        default: return respond(404, { error: 'Unknown endpoint' });
+      }
+      respond(200, { result });
+    } catch (error) { respond(400, { error: error.message }); }
+  };
+  const server = tls ? https.createServer({ key: readFileSync(tls.key), cert: readFileSync(tls.cert) }, handler) : http.createServer(handler);
+  server.listen(port, host); return server;
+}
