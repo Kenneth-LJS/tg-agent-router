@@ -68,8 +68,8 @@ export function startServer({ state, telegram, host = '127.0.0.1', port = 8735, 
           let params = { chat_id: chat, ...(topic ? { message_thread_id: topic } : {}), _files: files };
           let method;
           if (args.kind === 'photos') {
-            if (files.length < 2) throw new Error('Telegram albums require at least two photos');
-            method = 'sendMediaGroup'; params.media = files.map((f, i) => ({ type: 'photo', media: `attach://${f.name}`, ...(i === 0 && args.caption ? { caption: args.caption } : {}) }));
+            if (files.length === 1) { method = 'sendPhoto'; params.photo = 'attach://file0'; params.caption = args.caption || ''; }
+            else { method = 'sendMediaGroup'; params.media = files.map((f, i) => ({ type: 'photo', media: `attach://${f.name}`, ...(i === 0 && args.caption ? { caption: args.caption } : {}) })); }
           } else {
             if (files.length !== 1 || !args.meta) throw new Error('One video and metadata required');
             method = 'sendVideo'; params.video = 'attach://file0'; Object.assign(params, args.meta, { caption: args.caption || '' });
@@ -91,6 +91,7 @@ export function startServer({ state, telegram, host = '127.0.0.1', port = 8735, 
       respond(200, { result });
     } catch (error) { respond(400, { error: error.message }); }
   };
-  const server = tls ? https.createServer({ key: readFileSync(tls.key), cert: readFileSync(tls.cert) }, handler) : http.createServer(handler);
+  const options = tls?.pfx ? { pfx: readFileSync(tls.pfx), passphrase: readFileSync(tls.passphraseFile, 'utf8').trim() } : tls ? { key: readFileSync(tls.key), cert: readFileSync(tls.cert) } : null;
+  const server = options ? https.createServer(options, handler) : http.createServer(handler);
   server.listen(port, host); return server;
 }
