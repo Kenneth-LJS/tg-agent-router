@@ -60,6 +60,22 @@ export function startServer({ state, telegram, host = '127.0.0.1', port = 8735, 
           if (!admin || !state.data.routes[args.route]) throw new Error('Admin and existing route required');
           state.data.routes[args.route].mayCreateTopics = Boolean(args.allow); state.save(); result = {}; break;
         }
+        case '/media': {
+          owned(args.route); touch();
+          const [chat, topic] = args.route.split(':').map(Number);
+          if (!Array.isArray(args.files) || !args.files.length || args.files.length > 10 || !['photos', 'video'].includes(args.kind)) throw new Error('Invalid media');
+          const files = args.files.map((f, i) => ({ name: `file${i}`, filename: String(f.filename), type: f.type, data: f.data }));
+          let params = { chat_id: chat, ...(topic ? { message_thread_id: topic } : {}), _files: files };
+          let method;
+          if (args.kind === 'photos') {
+            if (files.length < 2) throw new Error('Telegram albums require at least two photos');
+            method = 'sendMediaGroup'; params.media = files.map((f, i) => ({ type: 'photo', media: `attach://${f.name}`, ...(i === 0 && args.caption ? { caption: args.caption } : {}) }));
+          } else {
+            if (files.length !== 1 || !args.meta) throw new Error('One video and metadata required');
+            method = 'sendVideo'; params.video = 'attach://file0'; Object.assign(params, args.meta, { caption: args.caption || '' });
+          }
+          result = await telegram.send(method, params); state.log('route-' + args.route.replace(':', '_'), { owner: id, sent: method }); break;
+        }
         case '/send': {
           owned(args.route); touch();
           const [chat, topic] = args.route.split(':').map(Number);

@@ -13,7 +13,17 @@ export class Telegram {
   async request(method, params) {
     let response;
     try {
-      response = await fetch(this.url + method, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(params) });
+      let options;
+      if (params._files) {
+        const form = new FormData();
+        for (const [name, value] of Object.entries(params)) {
+          if (name === '_files') continue;
+          form.append(name, typeof value === 'object' ? JSON.stringify(value) : String(value));
+        }
+        for (const file of params._files) form.append(file.name, new Blob([Buffer.from(file.data, 'base64')], { type: file.type }), file.filename);
+        options = { method: 'POST', body: form };
+      } else options = { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(params) };
+      response = await fetch(this.url + method, options);
     } catch {
       throw new Error(`Telegram ${method}: network error`);
     }
