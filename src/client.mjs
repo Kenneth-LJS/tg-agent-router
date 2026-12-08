@@ -21,7 +21,9 @@ export async function call(config, endpoint, payload = {}) {
   }
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(payload);
-    const req = http.request({ hostname: url.hostname, port: url.port || 80, path: endpoint, method: 'POST', headers: { authorization: `Bearer ${config.key}`, 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) }, agent: false, ...(socket ? { createConnection: () => socket } : {}) }, res => {
+    const agent = socket ? new http.Agent() : false;
+    if (agent) agent.createConnection = () => socket;
+    const req = http.request({ hostname: url.hostname, port: url.port || 80, path: endpoint, method: 'POST', headers: { authorization: `Bearer ${config.key}`, 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) }, agent }, res => {
       let body = ''; res.on('data', chunk => body += chunk); res.on('end', () => {
         try { const json = JSON.parse(body); if (res.statusCode !== 200) reject(new Error(json.error || 'Request failed')); else resolve(json.result); } catch (err) { reject(err); }
       });

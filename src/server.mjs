@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { authenticate, issueKey, keyDigest, validateBind } from './auth.mjs';
 import { newCode } from './router.mjs';
 import { nextEvent, acknowledge } from './inbox.mjs';
+import { telegramText } from './links.mjs';
 
 export function startServer({ state, telegram, host = '127.0.0.1', port = 8735, tls }) {
   validateBind(host, Boolean(tls));
@@ -79,7 +80,7 @@ export function startServer({ state, telegram, host = '127.0.0.1', port = 8735, 
         case '/send': {
           owned(args.route); touch();
           const [chat, topic] = args.route.split(':').map(Number);
-          const params = { chat_id: chat, text: String(args.text || '') };
+          const params = { chat_id: chat, ...telegramText(String(args.text || '')) };
           if (topic) params.message_thread_id = topic;
           if (args.reply) params.reply_parameters = { message_id: args.reply };
           result = await telegram.send('sendMessage', params);
